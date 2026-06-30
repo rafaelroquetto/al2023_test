@@ -25,6 +25,21 @@ SIZE=1048576
 
 log() { echo "[cp-repro] $*"; }
 
+# Forcefully stop a previous run. nginx 'quit' is graceful and hangs on the
+# connection the bug wedges, so use 'stop' + killall; SIGTERM OBI first so it
+# detaches its sk_msg/sockops cleanly, then -9 any straggler.
+cleanup() {
+    [ -f /tmp/obi.pid ] && kill "$(cat /tmp/obi.pid)" 2>/dev/null
+    killall obi 2>/dev/null
+    nginx -s stop 2>/dev/null
+    killall nginx 2>/dev/null
+    sleep 2
+    killall -9 obi nginx 2>/dev/null
+    rm -f /tmp/obi.pid
+}
+cleanup                    # clear leftovers from any previous run
+trap cleanup EXIT INT TERM # and tidy up when this script finishes/aborts
+
 [ -x "$OBI" ] || { log "FATAL: obi not found/executable at '$OBI' -- scp it in first"; exit 2; }
 
 # trace_pipe needs tracefs/debugfs; bpffs is mounted by the setup service.
@@ -55,14 +70,11 @@ http {
 }
 EOF
 mkdir -p /run/nginx /var/lib/nginx/tmp /var/log/nginx 2>/dev/null
-nginx -s quit 2>/dev/null
-sleep 1
 nginx -c /tmp/nginx.conf || { log "FATAL: nginx failed to start"; cat /tmp/nginx-err.log 2>/dev/null; exit 2; }
 
 b=$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' http://127.0.0.1:$BACKEND/big)
 log "backend direct: $b (want '200 $SIZE')"
 
-[ -f /tmp/obi.pid ] && kill "$(cat /tmp/obi.pid)" 2>/dev/null
 : > /tmp/obi.log
 OTEL_EBPF_OPEN_PORT=$PROXY \
 OTEL_EBPF_BPF_CONTEXT_PROPAGATION=all \
