@@ -54,6 +54,7 @@ http {
   }
 }
 EOF
+mkdir -p /run/nginx /var/lib/nginx/tmp /var/log/nginx 2>/dev/null
 nginx -s quit 2>/dev/null
 sleep 1
 nginx -c /tmp/nginx.conf || { log "FATAL: nginx failed to start"; cat /tmp/nginx-err.log 2>/dev/null; exit 2; }

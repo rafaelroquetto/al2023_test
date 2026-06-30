@@ -69,7 +69,7 @@ else
 fi
 exec qemu-system-x86_64 ${ACCEL} -m "${MEM}" -smp 2 \
     -kernel "${OUT}/vmlinuz" -initrd "${OUT}/initramfs.cpio.gz" \
-    -append "console=ttyS0 rdinit=/sbin/init panic=10" \
+    -append "console=ttyS0 rdinit=/init panic=10" \
     -netdev "user,id=net0,hostfwd=tcp::${SSH_PORT}-:22" \
     -device virtio-net-pci,netdev=net0 \
     -no-reboot -nographic
