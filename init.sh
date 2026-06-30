@@ -17,7 +17,14 @@ mkdir -p /sys/fs/bpf && mount -t bpf bpf /sys/fs/bpf 2>/dev/null
 mount -t debugfs none /sys/kernel/debug 2>/dev/null
 mount -t tracefs none /sys/kernel/tracing 2>/dev/null
 
-# NIC: modules baked into /lib/modules/$(uname -r) by run.sh.
+# Modules: run.sh stages any provided modules tree at /lib/modules/staged.
+# Point the running kernel's release at it so modprobe finds them. A no-op if
+# the kernel has the NIC built in and no modules were baked.
+KREL="$(uname -r)"
+if [ ! -e "/lib/modules/$KREL/modules.dep" ] && [ -d /lib/modules/staged ]; then
+    ln -sf staged "/lib/modules/$KREL"
+fi
+depmod "$KREL" 2>/dev/null
 for m in virtio_pci virtio_net net_failover failover; do modprobe "$m" 2>/dev/null; done
 
 # Static config matching QEMU SLIRP (DHCP would also work, but this needs no

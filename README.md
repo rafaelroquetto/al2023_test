@@ -32,6 +32,40 @@ Requires `docker` (with `buildx`) and `qemu-system-x86_64`. KVM is used if
 present. First run pulls images and the kernel RPM (needs network); later runs
 are docker-cached.
 
+### A different kernel (incl. non-Amazon)
+
+The rootfs is distro-agnostic — only the kernel + its modules change.
+
+Another AL2023 NVR/package (still extracted from the RPM):
+
+```sh
+./run.sh 6.12.88-119.157.amzn2023            # another 6.12
+./run.sh 6.1.119-129.201.amzn2023 kernel     # a 6.1 (package "kernel")
+```
+
+Any non-Amazon kernel — pass a `vmlinuz` (and, if its `virtio_net` is a module
+rather than built-in, its `/lib/modules/<release>` tree). The modules are staged
+at `/lib/modules/staged` and `/init` symlinks the running release to them, so
+the exact release name doesn't matter:
+
+```sh
+KERNEL=/path/to/vmlinuz MODULES_DIR=/path/to/modules ./run.sh
+```
+
+Handy for a **known-good comparison** (the issue reports 5.15 is clean) using the
+LVH kernels already wired into the OBI tree:
+
+```sh
+cd ~/dev/obi-main/internal/test/vm
+bash lvh/pull-kernel.sh 5.15-lts amd64    # -> lvh/out/{vmlinuz-5.15-lts-amd64,modules-5.15-lts-amd64/}
+KERNEL=$PWD/lvh/out/vmlinuz-5.15-lts-amd64 \
+MODULES_DIR=$PWD/lvh/out/modules-5.15-lts-amd64 \
+~/dev/al2023_test/run.sh
+```
+
+Same scp+run flow afterwards. Expect `RESULT: clean` on 5.15 vs `REPRODUCED` on
+6.12.77 — that bounds the regression.
+
 ## Then: deliver OBI and run
 
 OBI is **not** baked in — build it yourself and copy it over so you can iterate
